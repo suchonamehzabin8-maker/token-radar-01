@@ -1,100 +1,147 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Radar — pre-token launch radar</title>
+<title>Token Radar — pre-token protocols ranked by implied value (radar-4-blended)</title>
+<meta name="description" content="A token launch radar: 198 pre-token protocols ranked by a blended implied-value model fitted on 128 live-token protocols, with uncertainty bands, driver breakdowns and concrete farm plans.">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header class="top">
-  <div>
-    <h1>TOKEN RADAR</h1>
-    <p class="sub">radar-3-calibrated &middot; snapshot 14 November 2026 &middot; 758 protocols &middot; 198 pre-token rows</p>
-    <p class="note">Implied value ranks — it does not price. A token's implied value is the model's claim from TVL, growth and age, never a prediction that a token will launch.</p>
-  </div>
-  <div class="model-card">
-    <div><span>Global median</span><strong id="gmed">—</strong></div>
-    <div><span>Typical miss</span><strong id="miss">—</strong></div>
-    <div><span>Validation (5-fold)</span><strong id="val">—</strong></div>
-  </div>
+<header class="topbar">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><span class="brand-name">Token Radar</span></div>
+  <div class="top-meta" id="top-meta">radar-4-blended</div>
 </header>
 
-<section class="strip" id="top10" aria-label="Top ten"></section>
+<main class="shell">
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>Which pre-token protocol is worth farming next?</h1>
+      <p class="lede">Token Radar ranks every protocol in the sealed DefiLlama snapshot that records no token yet — <strong id="hero-board">198 protocols</strong> — by the value a token launch could plausibly carry if the protocol's record stayed as it is. The ranking comes from <strong>radar-4-blended</strong>, a model fitted on the snapshot's own <strong id="hero-calib">128 live-token protocols</strong>, and every row carries a six-step farm plan with costs and times.</p>
+      <p class="honesty" id="honesty">Implied value ranks; it does not price. Cross-validated on live tokens, the model's typical miss is about 3.3× — read the uncertainty band on every row, not just the headline number.</p>
+    </div>
+    <div class="stat-grid" id="stats" aria-label="Snapshot and model facts"></div>
+  </section>
 
-<section class="sandbox">
-  <h2>Model sandbox</h2>
-  <p>Move the sliders and the board recomputes live from the snapshot figures. Rank 1 now: <strong id="rank1live">—</strong></p>
-  <label>Growth weight <input type="range" id="gw" min="0" max="1.5" step="0.05" value="0.6"> <output id="gwv">0.60</output></label>
-  <label>Maturity floor <input type="range" id="mf" min="0" max="0.9" step="0.05" value="0.6"> <output id="mfv">0.60</output></label>
-  <button id="reset" type="button">Reset</button>
-</section>
+  <section id="detail" class="detail" hidden aria-label="Protocol detail"></section>
 
-<nav class="controls">
-  <div class="tabs" role="tablist">
-    <button id="tabPre" role="tab" aria-selected="true" type="button">Pre-token <span id="countPre"></span></button>
-    <button id="tabLive" role="tab" aria-selected="false" type="button">Live tokens <span id="countLive"></span></button>
-  </div>
-  <input id="q" type="search" placeholder="Search name or slug…" aria-label="Search">
-  <select id="cat" aria-label="Category"><option value="">All categories</option></select>
-  <select id="chain" aria-label="Chain"><option value="">All chains</option></select>
-  <label class="wl"><input id="wl" type="checkbox"> Watchlist only</label>
-</nav>
+  <section class="controls" aria-label="Board filters">
+    <div class="field grow">
+      <label for="q">Search</label>
+      <input id="q" type="search" placeholder="Name, slug, category or chain" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="cat">Category</label>
+      <select id="cat"></select>
+    </div>
+    <div class="field">
+      <label for="chain">Chain</label>
+      <select id="chain"></select>
+    </div>
+    <div class="field">
+      <label for="min">Minimum TVL</label>
+      <select id="min">
+        <option value="0">Any size</option>
+        <option value="10000000">$10M+</option>
+        <option value="50000000">$50M+ (watchlist floor)</option>
+        <option value="100000000">$100M+</option>
+        <option value="500000000">$500M+</option>
+        <option value="1000000000">$1B+</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort">
+        <option value="rank">Rank (implied value)</option>
+        <option value="implied">Implied value</option>
+        <option value="tvl">TVL</option>
+        <option value="growth">7-day growth</option>
+        <option value="efficiency">Farm efficiency</option>
+        <option value="multiple">Multiple</option>
+      </select>
+    </div>
+    <label class="toggle" for="watch">
+      <input id="watch" type="checkbox">
+      <span>Watchlist only</span>
+    </label>
+    <span class="count" id="count" role="status"></span>
+  </section>
 
-<main>
-  <table id="board">
-    <thead>
-      <tr>
-        <th data-sort="rank">#</th>
-        <th data-sort="name">Protocol</th>
-        <th data-sort="category">Category</th>
-        <th>Chains</th>
-        <th data-sort="tvl_usd">TVL</th>
-        <th data-sort="change_7d">7d</th>
-        <th data-sort="multiple">Multiple</th>
-        <th data-sort="implied_value_usd">Implied value</th>
-        <th data-sort="mcap_usd" class="live-only">Market cap</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody id="rows"></tbody>
-  </table>
-  <p id="empty" hidden>No protocols match these filters.</p>
+  <section class="panel" aria-label="Ranked board">
+    <div class="table-wrap">
+      <table id="board-table">
+        <caption class="sr-only">Pre-token protocols ranked by implied value. Select a row for its driver breakdown and farm plan.</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="num">Rank</th>
+            <th scope="col">Protocol</th>
+            <th scope="col">Category</th>
+            <th scope="col" class="num">Chains</th>
+            <th scope="col" class="num">TVL</th>
+            <th scope="col" class="num">7d</th>
+            <th scope="col" class="num">Implied value</th>
+            <th scope="col" class="num">Multiple</th>
+            <th scope="col" class="num">Uncertainty band</th>
+            <th scope="col" class="num" title="Implied multiple divided by the median multiple of the protocol's TVL-size quartile. Above 1.00x means the model values this protocol richly for its size.">Farm eff.</th>
+          </tr>
+        </thead>
+        <tbody id="board-body"></tbody>
+      </table>
+    </div>
+    <p class="table-note" id="board-note"></p>
+  </section>
+
+  <section class="panel prose" id="methodology" aria-label="Methodology">
+    <h2>How the model works</h2>
+    <p><strong>radar-4-blended</strong> blends two estimates, both fitted at runtime on the snapshot's 128 live-token protocols (positive market cap and TVL). No protocol name is special-cased and no row is hand-picked; the same function scores every protocol.</p>
+    <h3>Component A — log-space ridge (weight 0.75)</h3>
+    <p>A ridge regression predicts <em>log<sub>10</sub>(market cap)</em> from size (log TVL and its square), 7-day growth through a tanh squash, age since listing, chain count, and category offsets for categories with at least three live tokens. Penalties are 0 on the intercept, 1 on base features and 3 on category offsets, and the fit is then reweighted 20 times by inverse absolute residual, so a handful of extreme market caps cannot drag every prediction. Log space is the honest geometry here: in the calibration data the market-cap/TVL multiple <em>shrinks as TVL grows</em> — a $3B protocol trades at a far smaller multiple than a $30M one — and the quadratic size term lets the fitted curve bend exactly that way instead of forcing one flat multiple on everyone.</p>
+    <h3>Component B — category-median multiple (weight 0.25)</h3>
+    <p>Each category's median market-cap/TVL ratio is shrunk toward the global median (0.214×) with five phantom protocols and clamped to [0.05, 0.60]; categories with fewer than three live tokens fall back to the global median. The category multiple is scaled by a growth factor (1 + clamped 7-day change × 0.6) and a maturity factor that rises from 0.6 to 1.0 over three years of listing age. Component B is the conservative anchor: it cannot invent a multiple the market has never paid in that category.</p>
+    <h3>The blend, the clamp, and the band</h3>
+    <p>The implied value is the geometric blend <em>A<sup>0.75</sup> × B<sup>0.25</sup></em>, with the implied multiple clamped to [0.02, 2.0] × TVL and rounded to whole dollars. Every row also carries an uncertainty band from the full fit's calibration residuals: the 25th–75th percentile range of log<sub>10</sub>(predicted/actual) maps each value to a low–high interval. The detail view decomposes each estimate into driver factors — size, category, growth, age and chains — each shown as a multiplier against its neutral point, so a reader can see <em>why</em> the model ranks a protocol where it does.</p>
+    <h3>Farm efficiency</h3>
+    <p>Farm efficiency is a row's implied multiple divided by the median multiple of its TVL-size quartile (Q1 smallest to Q4 largest). Because multiples shrink with size, comparing a protocol with its size peers separates "large" from "richly valued for its size": above 1.00× the model thinks the protocol carries more launch value per dollar of TVL than its peers, which is where a fixed farming budget usually works hardest. It is a sorting aid, not a promise — pair it with the band and the farm plan's costs.</p>
+    <h3>What is excluded, and why</h3>
+    <p>The board ranks pre-token protocols only (no market cap, CoinGecko id or symbol on record). Wrapped, staked, bridged and versioned products of protocols whose tokens already trade are excluded — Bridge, Canonical Bridge, Liquid Staking, Liquid Restaking, Restaked BTC and CEX categories, names ending in a version marker, names containing wrapped/staked/staking, and exchange-branded products — because their token, in effect, already exists. The house watchlist (40 protocols at or above the $50M floor under the same rule) is covered in full; the board extends the same rule below the floor to 198 rows so early protocols are visible before they are obvious.</p>
+    <div id="validation-panel"></div>
+    <div id="calibration-panel"></div>
+    <h3>Honest limits</h3>
+    <p>The model knows TVL, growth, age, chains and category — nothing about revenue, users, points programs, tokenomics, unlocks, or whether a token will ever launch. TVL can be mercenary and can leave; a high implied value on a young, fast-growing protocol is a hypothesis, not a forecast. The typical cross-validated miss is about 3.3×, and roughly 30% of live-token predictions land within 2× of the market. Treat the board as a ranked shortlist for your own research, size positions so a total miss is survivable, and never farm with money you cannot afford to have stuck in a protocol.</p>
+  </section>
+
+  <section class="panel prose" id="backtest" aria-label="Live-token backtest">
+    <h2>Live-token backtest: where the model agrees and misses</h2>
+    <p>The 24 highest-TVL live-token protocols, scored by the same blended model and compared with the market's actual valuation. This is in-sample evidence, so it flatters the model; the cross-validation panel above is the fair test. Read the misses as carefully as the hits — they show which kinds of protocols this model systematically over- or under-values.</p>
+    <div id="backtest-table"></div>
+  </section>
+
+  <section class="panel prose" id="scenario" aria-label="Scenario calculator">
+    <h2>Scenario calculator</h2>
+    <p>Pick a protocol, enter a farming budget and the share of a hypothetical launch value you assume your activity might earn. The calculator applies that share to the model's implied value and its uncertainty band. <strong>This is scenario math, not a promise:</strong> no airdrop is guaranteed, shares are unknowable in advance, and the band exists because the model is often wrong by multiples.</p>
+    <div class="scenario-controls">
+      <div class="field grow">
+        <label for="sc-protocol">Protocol</label>
+        <select id="sc-protocol"></select>
+      </div>
+      <div class="field">
+        <label for="sc-budget">Farm budget (USD)</label>
+        <input id="sc-budget" type="number" min="0" step="10" value="500">
+      </div>
+      <div class="field">
+        <label for="sc-share">Assumed airdrop share (% of implied value)</label>
+        <input id="sc-share" type="number" min="0" step="0.001" value="0.01">
+      </div>
+    </div>
+    <div id="scenario-out" class="scenario-out"></div>
+  </section>
+
+  <footer class="footer">
+    <p><strong>Re-run:</strong> <code>node main.ts</code> in the repository (input and output resolve from <code>MAKEFUN_INPUT_DIR</code> / <code>MAKEFUN_OUTPUT_DIR</code> or flags). Two runs on the same snapshot produce byte-identical outputs — no clock, no randomness, stable sorts everywhere.</p>
+    <p><strong>Safety rule:</strong> claim only from the link the protocol itself publishes on its own site or verified profiles. Never pay to claim, never connect a wallet from a direct-message link, and keep seed phrases offline.</p>
+    <p id="footer-meta"></p>
+  </footer>
 </main>
-
-<section class="tables">
-  <div>
-    <h2>Calibration</h2>
-    <p class="note">Category multiples from the 128 live-token protocols: the median market-cap-to-TVL ratio, shrunk toward the global median with five phantom protocols. Trust follows the live sample size.</p>
-    <table id="calib">
-      <thead><tr><th>Category</th><th>n</th><th>Multiple</th><th>Q1</th><th>Q3</th><th>Trust</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-  <div>
-    <h2>Validation</h2>
-    <p class="note">5-fold cross-validation on the 128 live-token protocols, folds fixed by slug hash. The model beats the global-median baseline out of sample — and still typically misses by about 4.6x. Implied value ranks; it does not price.</p>
-    <table id="valid">
-      <thead><tr><th>Fit</th><th>Median |log10| error</th><th>Within 2x</th><th>Within 3x</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-</section>
-
-<footer>
-  <p>Snapshot: DefiLlama protocols, fetched 14 November 2026. A protocol is pre-token when its record carries no token at all: no market cap, no CoinGecko id, no symbol. Wrapped, staked and bridged products of tokens that already trade, CEXs, versioned pools and exchange-named products never rank as launches. Every row carries a farm plan; claim only from the protocol's own published link, never pay to claim.</p>
-</footer>
-
-<dialog id="detail">
-  <button class="close" id="closeDetail" type="button" aria-label="Close">✕</button>
-  <h2 id="dName">—</h2>
-  <p class="dsub" id="dSub">—</p>
-  <dl class="breakdown" id="dBreak"></dl>
-  <p class="note" id="dAgree">—</p>
-  <h3>Farm plan</h3>
-  <ol id="dFarm"></ol>
-  <p class="note">Typical miss ~4.6x: the implied value is a ranking signal, not a price. The plan's steps are general guidance, not financial advice.</p>
-</dialog>
 
 <script src="../data.js"></script>
 <script src="app.js"></script>
