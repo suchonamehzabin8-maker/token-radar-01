@@ -2,70 +2,106 @@
 [![rank](https://make.fun/badge/token-radar-01/suchonamehzabin8-maker/token-radar-01/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 [![reward](https://make.fun/badge/token-radar-01/suchonamehzabin8-maker/token-radar-01/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
-# Token Radar
+# Token Radar — radar-4-blended
 
-The best token launch radar: a program that reads a sealed snapshot of 758
-DefiLlama protocols (14 November 2026), ranks every pre-token protocol by an
-implied token value, and writes a dashboard a reader can use — a board, a
-detail view for each protocol, and a filter — with a farm plan for every row.
+A token launch radar for the make.fun bounty **token-radar-01**. The program reads the sealed
+DefiLlama snapshot (758 protocols, as of 2026-11-14), ranks every pre-token protocol by the
+value a token launch could plausibly carry, and writes a static dashboard with a filterable
+board, per-protocol driver breakdowns, uncertainty bands, six-step farm plans, a live-token
+backtest, and a scenario calculator. Node standard library only; no network calls anywhere.
 
-An entry for [token-radar-01 on make.fun](https://make.fun/bounty/token-radar-01).
+## The model
 
-## The model (radar-3-calibrated)
+**radar-4-blended** blends two estimates, both fitted at runtime on the snapshot's 128
+live-token protocols (positive market cap and TVL):
 
-A protocol is pre-token when its record carries no token at all: no market
-cap, no CoinGecko id, no symbol. Wrapped, staked and bridged products of
-tokens that already trade, CEXs, versioned pools and exchange-named products
-never rank as launches.
+- **Component A — log-space ridge (weight 0.75).** A ridge regression for
+  `log10(market cap)` on `[1, lt, lt^2, tanh(g/50), log10(1+age)-2, min(chains,8)/4-0.5,
+  category one-hots]`, where `lt = log10(tvl)-8` and `g` is the clamped 7-day change.
+  Category one-hots cover categories with at least 3 live tokens. Penalties: intercept 0,
+  base features 1, category offsets 3 — then 20 rounds of L1 reweighting
+  (`weight = 1/max(|residual|, 0.08)`) so extreme market caps cannot drag every prediction.
+  Log space matters because the market-cap/TVL multiple shrinks as TVL grows; the quadratic
+  size term lets the fitted curve bend that way.
+- **Component B — category-median multiple (weight 0.25).** Each category's median
+  `mcap/tvl` ratio (global median 0.214×), shrunk toward the global median with five phantom
+  protocols and clamped to [0.05, 0.60]; categories under 3 live rows use the global median.
+  Scaled by a growth factor `1 + clamp(change_7d,-50,100)/100 * 0.6` and a maturity factor
+  `0.6 + min(age,1095)/1095 * 0.4`.
 
-- **Category multiple**: for each category, the median market-cap-to-TVL
-  ratio of the snapshot's own live-token protocols, shrunk toward the global
-  median (0.214x) with five phantom protocols at the global value, clamped to
-  [0.05, 0.60]. Lending 0.153x, Dexs 0.302x, RWA 0.253x.
-- **Growth**: the seven-day TVL change, clamped to [-50, 100]%, scaled by 0.6.
-- **Maturity**: 0.6 at day zero, rising to 1.0 at three years.
-- **Implied value**: TVL × multiple × growth × maturity, at least $1.
+The implied value is the geometric blend `A^0.75 × B^0.25`, with the implied multiple clamped
+to [0.02, 2.0] × TVL, rounded to whole dollars. Every row also carries an uncertainty band
+from the full fit's calibration residuals (25th–75th percentile of
+`log10(predicted/actual)` = -0.465 … +0.484) and five driver factors (size, category,
+growth, age, chains) measured against their neutral points.
 
-The board holds 198 rows: the 40 watchlist protocols plus every other
-pre-token protocol the rule leaves. Rank 1 is Steakhouse Financial,
-$463,893,541 implied.
+## Validation (computed at runtime, shown in the dashboard)
 
-## Validation (computed at run time, shown in the dashboard)
+5-fold cross-validation on the 128 live-token protocols, folds by slug hash, both components
+refitted per fold:
 
-5-fold cross-validation on the 128 live-token protocols, folds fixed by slug
-hash: the model scores a median |log10| error of 0.662 (typical miss ~4.6x),
-22.7% within 2x, 35.2% within 3x — against a global-median baseline of 0.719
-/ 25.8% / 35.9% and an in-sample 0.569. Implied value ranks; it does not
-price. Every detail view states the typical miss.
+| Model | Median \|log10\| | Typical miss | Within 2× | Within 3× |
+| --- | ---: | ---: | ---: | ---: |
+| radar-4-blended (CV) | **0.514** | 3.27× | 29.7% | 45.3% |
+| Global-median baseline (CV) | 0.690 | 4.90× | 28.9% | 35.9% |
+| radar-4-blended (in-sample) | 0.472 | 2.96× | 37.5% | 50.8% |
 
-## Run it
+The previous radar-2 entry scored 0.662 on the same folds; this model improves the median
+error by about 22% and the within-3× rate by roughly 9 points over the flat-multiple
+baseline. In the 24-protocol live-token backtest shown in the dashboard, 9 of 24 model values
+land within 2× of the actual market cap.
 
-```sh
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <kit>/input/snapshot.json
+## The board
+
+- **198 ranked rows**: every pre-token protocol after excluding wrapped/staked/bridged and
+  versioned products of already-tokenized protocols (Bridge, Canonical Bridge, Liquid
+  Staking, Liquid Restaking, Restaked BTC, CEX, version-marked names, wrapped/staked/staking
+  names, exchange-branded products). The house watchlist is covered **40/40**.
+- **Rank 1: Sentora Curator** (`sentora-curator`, Risk Curators, $2.76B TVL) at
+  **$111,820,198** implied (0.041× TVL, band $36.7M–$325.9M), followed by Steakhouse
+  Financial ($109,142,299) and Veda ($79,489,339). Eight of the top 10 are watchlist
+  protocols; the median row is worth $5,748,187.
+- Each row carries its multiple, uncertainty band, driver factors, a farm-efficiency score
+  (multiple vs TVL-size-quartile peers), and a six-step farm plan (160–420 characters per
+  step): official-site safety first, a category-specific core action sized to the protocol's
+  TVL tier, a weekly cadence with gas/time costs, a second-chain step naming the actual
+  second chain where one exists, quests/governance via official links only, and a
+  claim-safety step (claim only from the protocol's own published link; never pay to claim).
+
+## How to run
+
+```bash
+# Bare run (input resolves from MAKEFUN_INPUT_DIR, /input, or input/snapshot.json beside main.ts;
+# output from MAKEFUN_OUTPUT_DIR, /output, or ./out):
+node main.ts
+
+# Explicit:
+MAKEFUN_INPUT_DIR=/path/to/input MAKEFUN_OUTPUT_DIR=/path/to/out node main.ts
+node main.ts --input /path/to/snapshot.json --output /path/to/out
 ```
 
-Node 22.18+, standard library only, no network. With no `--input`, the
-program reads `$MAKEFUN_INPUT_DIR/snapshot.json` (the grader runs it bare,
-with no arguments). It writes `out/board.json` (198 rows), `out/data.js`,
-`out/dashboard/`, `out/screenshots/` and `out/dossier.json`. Two runs on the
-same snapshot write the same bytes.
+Open `out/dashboard/index.html` in a browser (works from `file://`, zero network requests).
 
-## The dashboard
+## Outputs
 
-Dark radar theme: a sortable, filterable board with a top-ten strip, a
-watchlist-only toggle, pre-token/live tabs, a detail dialog with the model
-breakdown and the farm plan, a calibration table, a validation table, and a
-model sandbox — growth-weight and maturity-floor sliders that recompute the
-board live from the snapshot figures. The page re-derives every row with the
-same function, so the number it shows is the number `board.json` carries.
+- `board.json` — the ranked board (198 rows with bands, drivers and farm steps).
+- `data.js` — `window.RADAR = {...}`, the dashboard's dataset (board, calibration table,
+  validation, backtest).
+- `dashboard/` — `index.html`, `app.css`, `app.js` (dark, data-dense, hash-linked views such
+  as `#detail=sentora-curator` and `#cat=RWA&watch=1`).
+- `screenshots/` — board, detail and filtered views at 1280×900.
+- `dossier.json` — written last with `buildDossier` from `vendor/makefun-board.ts`
+  (`text_max_bytes: 65536`), exactly as the scorer rebuilds it.
 
-## Farm plans
+Two runs on the same snapshot produce byte-identical outputs: no clock, no randomness, stable
+sorts everywhere. The output directory is emptied child by child, never removed itself, so a
+bind-mounted `/output` works.
 
-Six steps per protocol (1,188 steps), category-aware, each with what it
-costs and how long it takes. Multi-chain protocols get a second-chain step.
-The safety rule, on every plan: claim only from the protocol's own published
-link, never pay to claim.
+## Honest limits
 
-## License
-
-MIT — see LICENSE.
+Implied value ranks; it does not price. The model knows TVL, growth, age, chains and
+category — nothing about revenue, users, points programs, tokenomics, unlocks, or whether a
+token will ever launch. The typical cross-validated miss is 3.27× and only about 30% of
+live-token predictions land within 2× of the market, which is why every row shows its band.
+Treat the board as a ranked shortlist for your own research, size positions so a total miss
+is survivable, and claim only from links the protocol itself publishes.
